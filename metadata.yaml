@@ -1,0 +1,6 @@
+name: astrbot_plugin_divination
+desc: "玄学工具箱 — 塔罗牌、每日运势、八字排盘、星座速查、紫微斗数、周公解梦。插件出数据，AI出灵魂。设计叶枔枖，编写叶克宝。"
+version: "1.0.0"
+author: "叶枔枖 & 叶克宝"
+repo: "https://github.com/yussica1016/astrbot_plugin_divination"
+license: "AGPL-3.0"
