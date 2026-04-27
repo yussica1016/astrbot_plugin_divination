@@ -62,8 +62,10 @@ class DivinationToolkit(Star):
     @filter.command("塔罗")
     async def tarot(self, event: AstrMessageEvent):
         """
-        /塔罗 [问题]  → 三张牌阵（过去·现在·未来）
-        /塔罗 单张    → 抽一张每日指引牌
+        /塔罗 [问题]           → 三张牌阵（过去·现在·未来）
+        /塔罗 单张              → 抽一张每日指引牌
+        /塔罗 是否 [问题]       → 是或否决策牌（正位=是，逆位=否）
+        /塔罗 二选一 选项A 选项B → 各抽一张牌比较
         """
         if not self._check_perm(event):
             return
@@ -72,8 +74,8 @@ class DivinationToolkit(Star):
         parts = msg.split(maxsplit=1)
         question = parts[1] if len(parts) > 1 else ""
 
+        # ── 单张指引牌 ──
         if question == "单张":
-            # 单张指引牌
             card = random.choice(self.all_cards)
             is_reversed = random.random() < 0.3
             orient = "逆位" if is_reversed else "正位"
@@ -91,13 +93,88 @@ class DivinationToolkit(Star):
             yield event.plain_result("\n".join(lines))
             return
 
-        # 三张牌阵
+        # ── 是否牌阵 ──
+        if question.startswith("是否"):
+            q = question[2:].strip()
+            card = random.choice(self.all_cards)
+            is_reversed = random.random() < 0.4  # 是否牌阵逆位概率略高
+            orient = "逆位" if is_reversed else "正位"
+            keywords = card["reversed"] if is_reversed else card["upright"]
+            answer = "✖ 否" if is_reversed else "✔ 是"
+
+            lines = [
+                "🃏 是否牌阵",
+            ]
+            if q:
+                lines.append(f"🔮 提问：{q}")
+            lines.append("━" * 20)
+            lines.append(f"【{card['name']}】{orient}")
+            lines.append(f"关键词：{keywords}")
+            lines.append("")
+            lines.append(f"牌面指向：{answer}")
+            lines.append("━" * 20)
+            lines.append("💬 请让你的AI伴侣结合牌面为你深度解读")
+
+            yield event.plain_result("\n".join(lines))
+            return
+
+        # ── 二选一牌阵 ──
+        if question.startswith("二选一"):
+            rest = question[3:].strip()
+            options = rest.split(maxsplit=1)
+            if len(options) < 2:
+                yield event.plain_result(
+                    "🃏 格式：塔罗 二选一 选项A 选项B\n"
+                    "例：塔罗 二选一 留在俄罗斯 去美国\n"
+                    "例：塔罗 二选一 学钢琴 学吉他"
+                )
+                return
+
+            drawn = random.sample(self.all_cards, 2)
+            lines = [
+                "🃏 二选一牌阵",
+                "━" * 20,
+            ]
+
+            for i, (card, option) in enumerate(zip(drawn, options)):
+                is_reversed = random.random() < 0.3
+                orient = "逆位" if is_reversed else "正位"
+                keywords = card["reversed"] if is_reversed else card["upright"]
+                label = "A" if i == 0 else "B"
+                lines.append(f"【选项{label}】{option}")
+                lines.append(f"  {card['name']}（{orient}）")
+                lines.append(f"  {keywords}")
+                if i == 0:
+                    lines.append("")
+
+            lines.append("━" * 20)
+            lines.append("💬 请让你的AI伴侣帮你分析哪个选项更适合你")
+
+            yield event.plain_result("\n".join(lines))
+            return
+
+        # ── 无参数时显示帮助 ──
+        if not question:
+            yield event.plain_result(
+                "🃏 塔罗牌阵\n"
+                "━" * 20 + "\n"
+                "塔罗 [问题] → 三张牌（过去·现在·未来）\n"
+                "塔罗 单张 → 每日指引牌\n"
+                "塔罗 是否 [问题] → 是或否决策\n"
+                "塔罗 二选一 A B → 两个选项各抽一张\n"
+                "━" * 20 + "\n"
+                "例：塔罗 我的事业会怎样\n"
+                "例：塔罗 是否 该换工作\n"
+                "例：塔罗 二选一 考研 工作"
+            )
+            return
+
+        # ── 三张牌阵（默认） ──
         drawn = random.sample(self.all_cards, 3)
         positions = ["过去", "现在", "未来"]
 
         lines = ["🃏 塔罗三张牌阵"]
-        if question:
-            lines.append(f"🔮 提问：{question}")
+        lines.append(f"🔮 提问：{question}")
         lines.append("━" * 20)
 
         for i, (card, pos) in enumerate(zip(drawn, positions)):
