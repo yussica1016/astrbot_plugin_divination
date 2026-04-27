@@ -153,19 +153,122 @@ class DivinationToolkit(Star):
             yield event.plain_result("\n".join(lines))
             return
 
+        # ── 身心灵牌阵 ──
+        if question.startswith("身心灵"):
+            q = question[3:].strip()
+            drawn = random.sample(self.all_cards, 3)
+            positions = ["🧍 身体/物质", "🧠 心智/思维", "✨ 灵性/直觉"]
+
+            lines = ["🃏 身心灵牌阵"]
+            if q:
+                lines.append(f"🔮 提问：{q}")
+            lines.append("━" * 20)
+
+            for i, (card, pos) in enumerate(zip(drawn, positions)):
+                is_reversed = random.random() < 0.3
+                orient = "逆位" if is_reversed else "正位"
+                keywords = card["reversed"] if is_reversed else card["upright"]
+                lines.append(f"【{pos}】")
+                lines.append(f"  {card['name']}（{orient}）")
+                lines.append(f"  {keywords}")
+                if i < 2:
+                    lines.append("")
+
+            lines.append("━" * 20)
+            lines.append("💬 请让你的AI伴侣从身体、心智、灵性三个层面为你解读")
+            yield event.plain_result("\n".join(lines))
+            return
+
+        # ── 钻石牌阵（问题分析） ──
+        if question.startswith("钻石") or question.startswith("分析"):
+            q = question.lstrip("钻石分析").strip()
+            drawn = random.sample(self.all_cards, 4)
+            positions = ["💎 问题核心", "🚧 障碍", "💡 建议", "🎯 结果"]
+
+            lines = ["🃏 钻石牌阵"]
+            if q:
+                lines.append(f"🔮 提问：{q}")
+            lines.append("━" * 20)
+
+            for i, (card, pos) in enumerate(zip(drawn, positions)):
+                is_reversed = random.random() < 0.3
+                orient = "逆位" if is_reversed else "正位"
+                keywords = card["reversed"] if is_reversed else card["upright"]
+                lines.append(f"【{pos}】")
+                lines.append(f"  {card['name']}（{orient}）")
+                lines.append(f"  {keywords}")
+                if i < 3:
+                    lines.append("")
+
+            lines.append("━" * 20)
+            lines.append("💬 请让你的AI伴侣为你分析问题的核心与出路")
+            yield event.plain_result("\n".join(lines))
+            return
+
+        # ── 关系牌阵 ──
+        if question.startswith("关系") or question.startswith("感情"):
+            q = question.lstrip("关系感情").strip()
+            drawn = random.sample(self.all_cards, 5)
+            positions = [
+                "💜 你的状态", "💙 对方的状态", "💕 关系现状",
+                "⚡ 挑战", "🌟 建议",
+            ]
+
+            lines = ["🃏 关系牌阵"]
+            if q:
+                lines.append(f"🔮 提问：{q}")
+            lines.append("━" * 20)
+
+            for i, (card, pos) in enumerate(zip(drawn, positions)):
+                is_reversed = random.random() < 0.3
+                orient = "逆位" if is_reversed else "正位"
+                keywords = card["reversed"] if is_reversed else card["upright"]
+                lines.append(f"【{pos}】")
+                lines.append(f"  {card['name']}（{orient}）")
+                lines.append(f"  {keywords}")
+                if i < 4:
+                    lines.append("")
+
+            lines.append("━" * 20)
+            lines.append("💬 请让你的AI伴侣为你解读这段关系")
+            yield event.plain_result("\n".join(lines))
+            return
+
+        # ── 一周运势 ──
+        if question.startswith("一周") or question.startswith("周运"):
+            drawn = random.sample(self.all_cards, 7)
+            weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+
+            lines = ["🃏 一周塔罗运势", "━" * 20]
+
+            for card, day in zip(drawn, weekdays):
+                is_reversed = random.random() < 0.3
+                orient = "逆" if is_reversed else "正"
+                keywords = card["reversed"] if is_reversed else card["upright"]
+                # 提取第一个关键词作为简要
+                brief = keywords.split("·")[0]
+                lines.append(f"{day}  {card['name']}（{orient}）· {brief}")
+
+            lines.append("━" * 20)
+            lines.append("💬 请让你的AI伴侣为你逐天解读本周运势")
+            yield event.plain_result("\n".join(lines))
+            return
+
         # ── 无参数时显示帮助 ──
         if not question:
             yield event.plain_result(
                 "🃏 塔罗牌阵\n"
                 "━" * 20 + "\n"
-                "塔罗 [问题] → 三张牌（过去·现在·未来）\n"
+                "塔罗 [问题] → 时间之流（过去·现在·未来）\n"
                 "塔罗 单张 → 每日指引牌\n"
                 "塔罗 是否 [问题] → 是或否决策\n"
                 "塔罗 二选一 A B → 两个选项各抽一张\n"
+                "塔罗 身心灵 [问题] → 身体·心智·灵性\n"
+                "塔罗 钻石 [问题] → 核心·障碍·建议·结果\n"
+                "塔罗 关系 [问题] → 五张关系深度解析\n"
+                "塔罗 一周 → 七天运势\n"
                 "━" * 20 + "\n"
-                "例：塔罗 我的事业会怎样\n"
-                "例：塔罗 是否 该换工作\n"
-                "例：塔罗 二选一 考研 工作"
+                "所有问题自由填写，AI伴侣亲自解读 💬"
             )
             return
 
