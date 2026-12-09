@@ -6,8 +6,6 @@
 核心设计：插件出数据，AI出灵魂——抽牌排盘由插件完成，解读由用户的AI伴侣完成。
 """
 
-import json
-import os
 import random
 import hashlib
 import logging
@@ -438,10 +436,10 @@ class DivinationToolkit(Star):
         day_master = WU_XING_GAN[day_gan_idx]
 
         lines = [
-            f"🏮 八字排盘",
+            "🏮 八字排盘",
             f"📅 {parts[1]} {hour}时 · 属{shengxiao}",
             "━" * 20,
-            f"  年柱    月柱    日柱    时柱",
+            "  年柱    月柱    日柱    时柱",
             f"  {year_pillar}    {month_pillar}    {day_pillar}    {hour_pillar}",
             "━" * 20,
             f"🌟 日主：{TIAN_GAN[day_gan_idx]}（{day_master}）",
@@ -518,7 +516,7 @@ class DivinationToolkit(Star):
                 f"♈ {z1}座 × {z2}座 配对",
                 "━" * 20,
                 f"契合度：{score}% {bar}",
-                f"",
+                "",
                 f"{z1}（{info1['element']}·{info1['ruler']}）",
                 f"  特质：{info1['traits']}",
                 f"{z2}（{info2['element']}·{info2['ruler']}）",
@@ -696,7 +694,7 @@ class DivinationToolkit(Star):
         ming_stars = star_assignment.get(ming_palace, ["(空宫)"])
 
         lines = [
-            f"💜 紫微斗数 · 简化排盘",
+            "💜 紫微斗数 · 简化排盘",
             f"📅 {parts[1]} {hour}时 · {gender}",
             "━" * 20,
             f"🌟 命宫：{ming_palace}",
