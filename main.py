@@ -12,6 +12,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 
 from astrbot.api.event import filter, AstrMessageEvent
+from astrbot.api import AstrBotConfig
 from astrbot.api.star import Context, Star, register
 
 from .divination_data import (
@@ -21,15 +22,24 @@ from .divination_data import (
 
 logger = logging.getLogger("astrbot_plugin_divination")
 
+# 只响应这个用户：在插件配置 target_user 里填，留空则不限制
 TARGET_QQ = ""
-MSK = timezone(timedelta(hours=3))
+# 时区：在插件配置 tz_offset 里改（默认 UTC+8）
+LOCAL_TZ = timezone(timedelta(hours=8))
 
 
 @register("divination", "叶枔枖 & 叶克宝",
           "玄学工具箱 v1.0.0 - 设计叶枔枖，编写叶克宝。", "1.0.0")
 class DivinationToolkit(Star):
-    def __init__(self, context: Context):
+    def __init__(self, context: Context, config: AstrBotConfig = None):
         super().__init__(context)
+        global TARGET_QQ, LOCAL_TZ
+        cfg = config or {}
+        TARGET_QQ = str(cfg.get("target_user", "") or "").strip()
+        try:
+            LOCAL_TZ = timezone(timedelta(hours=float(cfg.get("tz_offset", 8))))
+        except (TypeError, ValueError):
+            LOCAL_TZ = timezone(timedelta(hours=8))
         # 构建完整78张牌组
         self.all_cards = []
         for name, upright, reversed_ in MAJOR_ARCANA:
@@ -46,7 +56,7 @@ class DivinationToolkit(Star):
                 })
 
     def _today(self) -> str:
-        return datetime.now(MSK).strftime("%Y-%m-%d")
+        return datetime.now(LOCAL_TZ).strftime("%Y-%m-%d")
 
     def _check_perm(self, event: AstrMessageEvent) -> bool:
         if not TARGET_QQ:
@@ -123,7 +133,7 @@ class DivinationToolkit(Star):
             if len(options) < 2:
                 yield event.plain_result(
                     "🃏 格式：塔罗 二选一 选项A 选项B\n"
-                    "例：塔罗 二选一 留在俄罗斯 去美国\n"
+                    "例：塔罗 二选一 继续读书 去工作\n"
                     "例：塔罗 二选一 学钢琴 学吉他"
                 )
                 return
@@ -378,7 +388,7 @@ class DivinationToolkit(Star):
         if len(parts) < 3:
             yield event.plain_result(
                 "🏮 格式：八字 出生日期 出生时辰\n"
-                "例：八字 1998-10-26 14\n"
+                "例：八字 2000-01-01 14\n"
                 "时辰用24小时制（0-23）"
             )
             return
@@ -389,32 +399,42 @@ class DivinationToolkit(Star):
             if hour < 0 or hour > 23:
                 raise ValueError("小时超出范围")
         except ValueError as e:
-            yield event.plain_result(f"⚠️ 格式错误：{e}\n例：八字 1998-10-26 14")
+            yield event.plain_result(f"⚠️ 格式错误：{e}\n例：八字 2000-01-01 14")
             return
 
         year = birth_date.year
         month = birth_date.month
         day = birth_date.day
 
+        # 八字的年、月按节气划分（这里用每个“节”的近似日期，前后可能差一天）
+        # 立春（约 2 月 4 日）之前出生的，年柱算上一年
+        bazi_year = year - 1 if (month, day) < (2, 4) else year
+
         # 年柱
-        year_gan_idx = (year - 4) % 10
-        year_zhi_idx = (year - 4) % 12
+        year_gan_idx = (bazi_year - 4) % 10
+        year_zhi_idx = (bazi_year - 4) % 12
         year_pillar = TIAN_GAN[year_gan_idx] + DI_ZHI[year_zhi_idx]
 
-        # 月柱（简化：根据年干和月份推算）
-        month_zhi_idx = (month + 1) % 12  # 寅月=1月(农历), 简化处理
-        month_gan_base = (year_gan_idx % 5) * 2
-        month_gan_idx = (month_gan_base + month - 1) % 10
+        # 月柱：按“节”定月支（小寒→丑、立春→寅、惊蛰→卯……大雪→子）
+        jie = [(1, 6, 1), (2, 4, 2), (3, 6, 3), (4, 5, 4), (5, 6, 5), (6, 6, 6),
+               (7, 7, 7), (8, 8, 8), (9, 8, 9), (10, 8, 10), (11, 7, 11), (12, 7, 0)]
+        month_zhi_idx = 0  # 小寒之前是上一年的子月
+        for jm, jd, zhi in jie:
+            if (month, day) >= (jm, jd):
+                month_zhi_idx = zhi
+        # 五虎遁：甲己之年丙作首（寅月天干）
+        month_from_yin = (month_zhi_idx - 2) % 12
+        month_gan_idx = ((year_gan_idx % 5) * 2 + 2 + month_from_yin) % 10
         month_pillar = TIAN_GAN[month_gan_idx] + DI_ZHI[month_zhi_idx]
 
-        # 日柱（简化算法：基于参考日推算）
+        # 日柱：1900-01-01 是甲戌日
         ref_date = datetime(1900, 1, 1)
         day_diff = (birth_date - ref_date).days
-        day_gan_idx = (day_diff + 10) % 10  # 1900-1-1为甲子日的偏移
-        day_zhi_idx = (day_diff + 12) % 12
+        day_gan_idx = day_diff % 10
+        day_zhi_idx = (day_diff + 10) % 12
         day_pillar = TIAN_GAN[day_gan_idx] + DI_ZHI[day_zhi_idx]
 
-        # 时柱
+        # 时柱（五鼠遁：甲己还加甲）
         shi_zhi_idx = ((hour + 1) // 2) % 12
         shi_gan_base = (day_gan_idx % 5) * 2
         shi_gan_idx = (shi_gan_base + shi_zhi_idx) % 10
@@ -625,7 +645,7 @@ class DivinationToolkit(Star):
         if len(parts) < 3:
             yield event.plain_result(
                 "💜 格式：紫微 出生日期 时辰 [性别]\n"
-                "例：紫微 1998-10-26 14 女\n"
+                "例：紫微 2000-01-01 14 女\n"
                 "时辰0-23，性别可选"
             )
             return
@@ -664,18 +684,16 @@ class DivinationToolkit(Star):
         # 煞星
         sha_stars = ["擎羊", "陀罗", "火星", "铃星", "地空", "地劫"]
 
-        # 确定性分配主星到宫位
-        ming_gong_idx = ((hour + 1) // 2 + birth_date.month) % 12
+        # 命宫位置（简化的“寅起正月、逆数时辰”口诀），十二宫从命宫开始排
+        shi_zhi_idx = ((hour + 1) // 2) % 12
+        ming_zhi = DI_ZHI[(2 + birth_date.month - 1 - shi_zhi_idx) % 12]
 
         star_assignment = {}
         shuffled_stars = main_stars.copy()
         rng.shuffle(shuffled_stars)
-        for i, star in enumerate(shuffled_stars[:12]):
-            palace_idx = (ming_gong_idx + i) % 12
-            palace = palaces[palace_idx]
-            if palace not in star_assignment:
-                star_assignment[palace] = []
-            star_assignment[palace].append(star)
+        for i, star in enumerate(shuffled_stars):
+            palace = palaces[i % 12]
+            star_assignment.setdefault(palace, []).append(star)
 
         # 加辅星和煞星
         for star in aux_stars:
@@ -690,14 +708,13 @@ class DivinationToolkit(Star):
                 star_assignment[p] = []
             star_assignment[p].append(f"-{star}")
 
-        ming_palace = palaces[ming_gong_idx]
-        ming_stars = star_assignment.get(ming_palace, ["(空宫)"])
+        ming_stars = star_assignment.get("命宫", ["(空宫)"])
 
         lines = [
             "💜 紫微斗数 · 简化排盘",
             f"📅 {parts[1]} {hour}时 · {gender}",
             "━" * 20,
-            f"🌟 命宫：{ming_palace}",
+            f"🌟 命宫：{ming_zhi}宫",
             f"   主星：{'、'.join(ming_stars)}",
             "",
         ]
