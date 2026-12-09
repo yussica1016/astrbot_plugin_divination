@@ -29,7 +29,7 @@ LOCAL_TZ = timezone(timedelta(hours=8))
 
 
 @register("divination", "叶枔枖 & 叶克宝",
-          "玄学工具箱 v1.0.0 - 设计叶枔枖，编写叶克宝。", "1.0.0")
+          "玄学工具箱 v1.0.0 - 设计叶枔枖，编写叶克宝。", "1.0.1")
 class DivinationToolkit(Star):
     def __init__(self, context: Context, config: AstrBotConfig = None):
         super().__init__(context)
